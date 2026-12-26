@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-nginx-conf
+  namespace: k8s-poc
+data:
+  nginx.conf: |
+    worker_processes 1;
+
+    events {
+        worker_connections 1024;
+    }
+
+    http {
+        map $http_x_api_key $api_key_valid {
+            default 0;
+            "demo-key-123" 1;
+        }
+
+        limit_req_zone $binary_remote_addr zone=general:10m rate=5r/s;
+        limit_req_status 429;
+
+        server {
+            listen 80;
+
+            location /usuarios {
+                if ($request_method = OPTIONS) {
+                    add_header 'Access-Control-Allow-Origin' '*';
+                    add_header 'Access-Control-Allow-Headers' 'X-API-Key, Content-Type';
+                    add_header 'Access-Control-Allow-Methods' 'GET, OPTIONS';
+                    add_header 'Content-Length' 0;
+                    return 204;
+                }
+                if ($api_key_valid = 0) {
+                    add_header 'Access-Control-Allow-Origin' '*' always;
+                    add_header 'Content-Type' 'application/json' always;
+                    return 401 '{"error":"Falta o es invalida la X-API-Key"}';
+                }
+
+                limit_req zone=general burst=8 nodelay;
+                add_header 'Access-Control-Allow-Origin' '*' always;
+                add_header 'Access-Control-Expose-Headers' 'X-Pod-Name' always;
+                proxy_set_header Host $host;
+                proxy_pass http://usuarios-service:3001;
+            }
+
+            location /productos {
+                if ($request_method = OPTIONS) {
+                    add_header 'Access-Control-Allow-Origin' '*';
+                    add_header 'Access-Control-Allow-Headers' 'X-API-Key, Content-Type';
+                    add_header 'Access-Control-Allow-Methods' 'GET, OPTIONS';
+                    add_header 'Content-Length' 0;
+                    return 204;
+                }
+                if ($api_key_valid = 0) {
+                    add_header 'Access-Control-Allow-Origin' '*' always;
+                    add_header 'Content-Type' 'application/json' always;
+                    return 401 '{"error":"Falta o es invalida la X-API-Key"}';
+                }
+
+                limit_req zone=general burst=8 nodelay;
+                add_header 'Access-Control-Allow-Origin' '*' always;
+                add_header 'Access-Control-Expose-Headers' 'X-Pod-Name' always;
+                proxy_set_header Host $host;
+                proxy_pass http://productos-service:3002;
+            }
+
+            location /bff/ {
+                if ($request_method = OPTIONS) {
+                    add_header 'Access-Control-Allow-Origin' '*';
+                    add_header 'Access-Control-Allow-Headers' 'X-API-Key, Content-Type';
+                    add_header 'Access-Control-Allow-Methods' 'GET, OPTIONS';
+                    add_header 'Content-Length' 0;
+                    return 204;
+                }
+                if ($api_key_valid = 0) {
+                    add_header 'Access-Control-Allow-Origin' '*' always;
+                    add_header 'Content-Type' 'application/json' always;
+                    return 401 '{"error":"Falta o es invalida la X-API-Key"}';
+                }
+
+                limit_req zone=general burst=8 nodelay;
+                add_header 'Access-Control-Allow-Origin' '*' always;
+                add_header 'Access-Control-Expose-Headers' 'X-Pod-Name' always;
+                proxy_set_header Host $host;
+                proxy_pass http://bff-service:3003/;
+            }
+        }
+    }
